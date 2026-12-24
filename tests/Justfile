@@ -1,0 +1,10 @@
+alias c := create
+alias s := show
+alias p := print
+
+create:
+    docker exec tests-mongodb-1 mongosh "mongodb://admin:qwerty@localhost:27017/?authSource=admin" --eval "db.createCollection('business')"
+show:
+    docker exec tests-mongodb-1 mongosh "mongodb://admin:qwerty@localhost:27017/?authSource=admin" --eval "show collections"
+print:
+    docker exec tests-mongodb-1 mongosh "mongodb://admin:qwerty@localhost:27017/?authSource=admin" --eval "db.business.find().pretty()"
