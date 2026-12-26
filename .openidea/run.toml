@@ -1,0 +1,8 @@
+[[configurations]]
+id = "go:run:mongo-backup"
+name = "go run ./cmd/mongo-backup"
+kind = "go"
+command = "go"
+args = ["build", "./cmd/mongo-backup"]
+debug-adapter = "delve"
+params = { executable = "go", goKind = "build", module = "", programArgv = "[]", runAfterBuild = "true", scope = "package", target = "./cmd/mongo-backup" }

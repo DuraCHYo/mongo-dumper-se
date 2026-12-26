@@ -1,0 +1,53 @@
+version: 2
+
+project_name: mongo-dumper-se
+
+builds:
+  - id: mongo-backup
+    main: ./cmd/mongo-backup
+    binary: mongo-backup
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+
+archives:
+  - id: mongo-backup
+    formats:
+      - tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+
+checksum:
+  name_template: checksums.txt
+
+dockers_v2:
+  - id: mongo-dumper
+    images:
+      - ghcr.io/durachyo/mongo-dumper-se
+    tags:
+      - "{{ .Version }}"
+      - latest
+    platforms:
+      - linux/amd64
+    dockerfile: Dockerfile
+    sbom: false
+    flags:
+      - "--provenance=false"
+    labels:
+      org.opencontainers.image.title: mongo-dump-images
+      org.opencontainers.image.description: MongoDB Database Tools (mongodump/mongorestore) and mongo-backup CLI
+      org.opencontainers.image.source: https://github.com/durachyo/mongo-dumper-se
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .Date }}"
