@@ -3,6 +3,7 @@ package internal
 import (
 	"fmt"
 	"log/slog"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -52,7 +53,7 @@ func ParseYAMLInventory(path string) (*Inventory, error) {
 	return &inv, nil
 }
 
-func CreateConnectionURI(inventoryFile string) (uri string, mongoDBName string) {
+func CreateConnectionURI(inventoryFile string) (uri string) {
 	inv, err := ParseYAMLInventory(inventoryFile)
 	if err != nil {
 		slog.Error("Failed to parse inventory", "error", err)
@@ -73,6 +74,7 @@ func CreateConnectionURI(inventoryFile string) (uri string, mongoDBName string) 
 		hostWithPorts += value + ":" + port + ","
 	}
 	hostWithPorts = strings.TrimRight(hostWithPorts, ", ")
-	connectionString := fmt.Sprintf("mongodb://%s:%s@%s/?retryWrites=true&readPreference=primary&serverSelectionTimeoutMS=5000&connectTimeoutMS=10000&authSource=admin&authMechanism=SCRAM-SHA-256", admin.Username, admin.Password, hostWithPorts)
-	return connectionString, group.Vars.MongoDBName
+	credentials := url.UserPassword(admin.Username, admin.Password).String()
+	connectionString := fmt.Sprintf("mongodb://%s@%s/?retryWrites=true&readPreference=primary&serverSelectionTimeoutMS=5000&connectTimeoutMS=10000&authSource=admin&authMechanism=SCRAM-SHA-256", credentials, hostWithPorts)
+	return connectionString
 }

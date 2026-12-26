@@ -57,6 +57,7 @@ goreleaser release --snapshot --clean
 | `-url` | `$DATABASE_CONNECTION_STRING` | Строка подключения MongoDB |
 | `-inv` | `inventory.yml` | YAML-инвентарь (используется, если не задан `-url`) |
 | `-archivePath` | `.` | Каталог для архива `*.bson.gz` |
+| `-archiveName` | `mongodb.bson.gz` | Имя файла архива |
 
 Создание бэкапа:
 
