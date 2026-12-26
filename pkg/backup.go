@@ -3,22 +3,25 @@ package pkg
 import (
 	"fmt"
 	"log/slog"
+	"os"
 	"os/exec"
-	"runtime"
+	"path/filepath"
 )
 
 func CreateBackup(dbConnectionURL string, dbDumpArchivePath string, DBName string) (backupStatus bool, err error) {
-	archivePath := fmt.Sprintf("--archive=%s/%s.bson.gz", dbDumpArchivePath, DBName)
-	if runtime.GOOS == "windows" {
-		cmd := exec.Command("binaries/mongodump.exe", "--uri", dbConnectionURL, archivePath, "--gzip")
-		slog.Info(cmd.String())
-		if err := cmd.Run(); err != nil {
-			slog.Error("Failed to create dump:", "error", err)
-			return false, err
-		}
-		return true, nil
-	} else {
-		return false, nil
+	binary, err := resolveTool("mongodump")
+	if err != nil {
+		return false, err
 	}
 
+	archivePath := fmt.Sprintf("--archive=%s", filepath.Join(dbDumpArchivePath, DBName+".bson.gz"))
+	cmd := exec.Command(binary, "--uri", dbConnectionURL, archivePath, "--gzip")
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	slog.Info(cmd.String())
+	if err := cmd.Run(); err != nil {
+		slog.Error("Failed to create dump:", "error", err)
+		return false, err
+	}
+	return true, nil
 }

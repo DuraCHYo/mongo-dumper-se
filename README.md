@@ -1,6 +1,7 @@
 # mongo_dump_images
 
-Docker-образ с `mongodump` для резервного копирования MongoDB.
+Docker-образ с `mongodump`/`mongorestore` и CLI `mongo-backup` для
+резервного копирования и восстановления MongoDB.
 
 Образ собирается из `debian:bookworm-slim` и официального репозитория
 MongoDB 8.0: в него устанавливается пакет `mongodb-database-tools`
@@ -16,8 +17,8 @@ MongoDB 8.0: в него устанавливается пакет `mongodb-data
 
 | Тег | Описание |
 | --- | --- |
-| `ghcr.io/durachyo/mongo-dump-images:<version>` | Версия релиза, например `1.2.3` |
-| `ghcr.io/durachyo/mongo-dump-images:latest` | Последний релиз |
+| `ghcr.io/durachyo/mongo-dumper-se:<version>` | Версия релиза, например `1.2.3` |
+| `ghcr.io/durachyo/mongo-dumper-se:latest` | Последний релиз |
 
 Версионный тег неизменен, `latest` перезаписывается при каждом релизе.
 
@@ -30,77 +31,58 @@ git tag v1.2.3
 git push origin v1.2.3
 ```
 
-Workflow `.github/workflows/release.yaml` собирает образ из `Dockerfile`
-в корне репозитория и пушит его в GHCR с тегами `1.2.3` и `latest`.
+Workflow `.github/workflows/release.yaml` запускает GoReleaser
+(`.goreleaser.yaml`): он собирает CLI `mongo-backup`, формирует архивы для
+Linux/macOS/Windows и пушит Docker-образ с `mongodb-database-tools`
+(`mongodump`, `mongorestore`) и CLI `mongo-backup` в GHCR с тегами
+`1.2.3` и `latest`.
 
 ## Локальная сборка
 
+Собрать всё локально (бинарники и Docker-образ) без публикации:
+
 ```bash
-docker build -t mongo-dump:local .
+goreleaser release --snapshot --clean
 ```
 
 ## Использование
 
-```bash
-docker run --rm \
-  -e MONGO_HOST=mongo \
-  -e PASS_DB=secret \
-  -e MONGO_BACKUP_RETENTION_COUNT=7 \
-  -e BACKUP_DIR=/data/backups/mongo/sfafl-ceorder \
-  -v /data/backups/mongo/sfafl-ceorder:/data/backups/mongo/sfafl-ceorder \
-  ghcr.io/durachyo/mongo-dump-images:latest
-```
+Точка входа образа — `mongo-backup`.
 
-Каждый запуск создаёт архив
-`$BACKUP_DIR/backup_<YYYYmmdd_HHMMSS>.tar.gz`, поэтому каталог нужно
-монтировать как volume, чтобы бэкапы сохранялись между запусками.
+Параметры CLI:
 
-Внутри архива сразу лежат каталоги баз (без лишней обёртки), готовые для
-`mongorestore`:
-
-```bash
-mkdir -p /tmp/restore
-tar -xzf backup_20261029_113918.tar.gz -C /tmp/restore
-mongorestore --dir=/tmp/restore
-```
-
-Если нужен несжатый каталог (например, для `rsync`), отключите архивацию:
-`-e ARCHIVE_BACKUP=false`.
-
-### Переменные окружения
-
-| Переменная | По умолчанию | Описание |
+| Флаг | По умолчанию | Описание |
 | --- | --- | --- |
-| `MONGO_HOST` | `localhost` | Хост MongoDB |
-| `MONGO_PORT_TCP_PORT` | `27017` | Порт MongoDB |
-| `BACKUP_DIR` | `/tmp/backup` | Каталог для архивов; монтируйте его как volume |
-| `USER_DB` | `RootAdmin` | Имя пользователя для аутентификации |
-| `PASS_DB` | — | Пароль; если не задан — подключение без аутентификации |
-| `MONGO_DB` | — | База данных для бэкапа; если не задана — дампятся все доступные базы |
-| `MONGO_COLLECTION` | — | Коллекция для бэкапа; требует `MONGO_DB` |
-| `EXCLUDE_SYSTEM_DBS` | `true` | Удалять из бэкапа системные базы `admin`, `local`, `config` |
-| `ARCHIVE_BACKUP` | `true` | Упаковывать дамп в `backup_<ts>.tar.gz` и удалять каталог |
-| `MONGO_BACKUP_RETENTION_COUNT` | — | Сколько последних бэкапов хранить; `0` или пустое значение отключает очистку |
+| `-action` | `create` | Действие: `create` или `restore` |
+| `-url` | `$DATABASE_CONNECTION_STRING` | Строка подключения MongoDB |
+| `-inv` | `inventory.yml` | YAML-инвентарь (используется, если не задан `-url`) |
+| `-archivePath` | `.` | Каталог для архива `*.bson.gz` |
 
-Аутентификация выполняется с `authSource=admin`. Если не задан ни один из
-`USER_DB` / `PASS_DB`, подключение идёт без аутентификации.
-
-Если `MONGO_DB` не задан, `mongodump` пытается сдампить все базы. Это
-работает только при наличии прав `listDatabases` (роли `backup` или
-`readAnyDatabase`). Без них mongodump может сохранить только базу
-аутентификации (`admin`) — поэтому для бэкапа конкретной базы её лучше
-указывать явно.
-
-### Бэкап одной базы или коллекции
+Создание бэкапа:
 
 ```bash
 docker run --rm \
-  -e MONGO_HOST=mongo \
-  -e USER_DB=backup \
-  -e PASS_DB=secret \
-  -e MONGO_DB=mydb \
-  -e MONGO_COLLECTION=users \
-  -e BACKUP_DIR=/data/backups/mongo/sfafl-ceorder \
-  -v /data/backups/mongo/sfafl-ceorder:/data/backups/mongo/sfafl-ceorder \
-  ghcr.io/durachyo/mongo-dump-images:latest
+  -v /data/backups/mongo:/backup \
+  ghcr.io/durachyo/mongo-dumper-se:latest \
+  -action create \
+  -url "mongodb://user:password@mongo:27017/?authSource=admin" \
+  -archivePath /backup
+```
+
+Восстановление из архива:
+
+```bash
+docker run --rm \
+  -v /data/backups/mongo:/backup \
+  ghcr.io/durachyo/mongo-dumper-se:latest \
+  -action restore \
+  -url "mongodb://user:password@mongo:27017/?authSource=admin" \
+  -archivePath /backup
+```
+
+Работу с `mongodump`/`mongorestore` напрямую тоже можно вызвать через образ:
+
+```bash
+docker run --rm --entrypoint mongodump \
+  ghcr.io/durachyo/mongo-dumper-se:latest --version
 ```

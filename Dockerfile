@@ -1,5 +1,7 @@
 FROM debian:bookworm-slim
 
+ARG TARGETPLATFORM
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     wget \
     gnupg \
@@ -11,9 +13,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh
+COPY $TARGETPLATFORM/mongo-backup /usr/local/bin/mongo-backup
+RUN chmod +x /usr/local/bin/mongo-backup
 
 WORKDIR /tmp/backup
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+ENTRYPOINT ["/usr/local/bin/mongo-backup"]
